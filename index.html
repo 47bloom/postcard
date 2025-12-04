@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+
+  <!-- Google Sans Flex 폰트 로드 -->
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script>
+    document.fonts.ready.then(() => redrawAll && redrawAll());
+  </script>
+
+  <title>피크민 엽서 미리보기</title>
+
+  <style>
+    body {
+      font-family: "Google Sans Flex", sans-serif;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+
+    h2 {
+      margin-bottom: 15px;
+      font-weight: 700;
+    }
+
+    /* 템플릿 선택 영역 */
+    .template-selector {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .template-thumb {
+      width: 150px;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: 0.2s;
+      border: 3px solid transparent;
+    }
+
+    .template-thumb:hover {
+      transform: scale(1.05);
+      opacity: 0.8;
+    }
+
+    .template-thumb.selected {
+      border: 3px solid #4a6cf7;
+    }
+
+    /* 입력 영역 */
+    .input-group {
+      margin-top: 20px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      font-size: 14px;
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+
+    input[type="text"] {
+      padding: 6px 10px;
+      width: 300px;
+      border-radius: 6px;
+      border: 1px solid #aaa;
+      font-family: "Google Sans Flex", sans-serif;
+    }
+
+    /* 캔버스를 화면 크기에 맞게 축소 표시 */
+    .canvas-wrapper {
+      max-width: 100%;
+      overflow: auto;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ------------------------
+        📱 모바일 대응
+    -------------------------*/
+    @media (max-width: 600px) {
+      body {
+        padding: 12px;
+      }
+
+      .template-selector {
+        gap: 8px;
+      }
+
+      .template-thumb {
+        width: 32%;
+      }
+
+      input[type="text"] {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+<h2>피크민 엽서 미리보기</h2>
+
+<!-- 템플릿 선택 -->
+<div class="template-selector">
+  <img src="bigflower.png" class="template-thumb selected" data-template="bigflower.png">
+  <img src="winter1.png" class="template-thumb" data-template="winter1.png">
+  <img src="winter2.png" class="template-thumb" data-template="winter2.png">
+</div>
+
+<!-- 이미지 업로드 -->
+<input type="file" id="upload" accept="image/*">
+
+<!-- 텍스트 입력 -->
+<div class="input-group">
+  <label for="titleText">Title Text</label>
+  <input type="text" id="titleText" placeholder="제목을 입력하세요">
+</div>
+
+<div class="input-group">
+  <label for="addressText">Address Text</label>
+  <input type="text" id="addressText" placeholder="주소를 입력하세요">
+</div>
+
+<!-- 결과 캔버스 -->
+<div class="canvas-wrapper">
+  <canvas id="canvas" width="1024" height="685"></canvas>
+</div>
+
+<script>
+  const TEMPLATE_WIDTH = 1024;
+  const TEMPLATE_HEIGHT = 685;
+
+  const PHOTO_X = 21;
+  const PHOTO_Y = 20;
+  const PHOTO_SIZE = 644;
+
+  const TITLE_X = 37;
+  const TITLE_Y = 48;
+
+  const ADDRESS_X = 42;
+  const ADDRESS_Y = 106;
+
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+
+  const uploadInput = document.getElementById("upload");
+  const templateThumbs = document.querySelectorAll(".template-thumb");
+
+  const titleInput = document.getElementById("titleText");
+  const addressInput = document.getElementById("addressText");
+
+  let templateImg = new Image();
+  let currentPhoto = null;
+
+  // 그라디언트 이미지
+  let gradientImg = new Image();
+  gradientImg.src = "Gra.png";
+
+  function loadTemplate(src) {
+    templateImg = new Image();
+    templateImg.src = src;
+    templateImg.onload = () => redrawAll();
+  }
+
+  loadTemplate("bigflower.png");
+
+  templateThumbs.forEach((thumb) => {
+    thumb.addEventListener("click", () => {
+      templateThumbs.forEach((t) => t.classList.remove("selected"));
+      thumb.classList.add("selected");
+
+      loadTemplate(thumb.dataset.template);
+    });
+  });
+
+  uploadInput.addEventListener("change", function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (event) {
+      const img = new Image();
+      img.onload = function () {
+        currentPhoto = img;
+        redrawAll();
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  titleInput.addEventListener("input", redrawAll);
+  addressInput.addEventListener("input", redrawAll);
+
+  function redrawAll() {
+    ctx.clearRect(0, 0, TEMPLATE_WIDTH, TEMPLATE_HEIGHT);
+
+    ctx.drawImage(templateImg, 0, 0, TEMPLATE_WIDTH, TEMPLATE_HEIGHT);
+
+    if (currentPhoto) {
+      drawPhoto(currentPhoto);
+      drawGradient();
+    }
+
+    drawTexts();
+  }
+
+  function drawGradient() {
+    ctx.drawImage(gradientImg, PHOTO_X, PHOTO_Y, PHOTO_SIZE, 140);
+  }
+
+  function drawTexts() {
+    drawTextWithSpacing(titleInput.value, TITLE_X, TITLE_Y, 45, 0);
+    drawTextWithSpacing(addressInput.value, ADDRESS_X, ADDRESS_Y, 30, 0);
+  }
+
+  function drawTextWithSpacing(text, x, y, fontSize, spacingRate) {
+    ctx.font = `500 ${fontSize}px "Google Sans Flex"`;
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#FFFFFF";
+
+    let currentX = x;
+
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      ctx.fillText(char, currentX, y);
+
+      const charWidth = ctx.measureText(char).width;
+      const letterSpacing = charWidth * spacingRate;
+
+      currentX += charWidth + letterSpacing;
+    }
+  }
+
+  function drawPhoto(photo) {
+    const minSide = Math.min(photo.width, photo.height);
+    const cropX = (photo.width - minSide) / 2;
+    const cropY = (photo.height - minSide) / 2;
+
+    ctx.drawImage(
+      photo,
+      cropX,
+      cropY,
+      minSide,
+      minSide,
+      PHOTO_X,
+      PHOTO_Y,
+      PHOTO_SIZE,
+      PHOTO_SIZE
+    );
+  }
+</script>
+</body>
+</html>
